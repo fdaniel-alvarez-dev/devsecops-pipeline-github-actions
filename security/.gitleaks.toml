@@ -1,0 +1,12 @@
+title = "DevSecOps demo gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Repo-level allowlist"
+paths = [
+  '''^\\.git/''',
+  '''^README\\.md$''',
+]
+

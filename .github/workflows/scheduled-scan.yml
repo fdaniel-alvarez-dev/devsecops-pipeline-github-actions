@@ -1,0 +1,85 @@
+# Scheduled security scan: runs on a cadence to catch new CVEs.
+
+name: Scheduled Security Scan
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "0 3 * * 1" # Mondays 03:00 UTC
+
+env:
+  IMAGE_TAG: ${{ github.sha }}
+  TRIVY_SEVERITY: "CRITICAL"
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  sast:
+    name: "🔍 SAST — Code Analysis"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Semgrep
+        uses: semgrep/semgrep-action@v1
+        with:
+          config: >-
+            p/security-audit
+            p/owasp-top-ten
+            p/python
+            ./security/semgrep-rules/
+      - name: Upload SARIF
+        if: always() && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep.sarif
+        continue-on-error: true
+
+  dependency-scan:
+    name: "📦 SCA — Dependency Scan"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Trivy filesystem scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: "fs"
+          scan-ref: "app/"
+          severity: ${{ env.TRIVY_SEVERITY }}
+          exit-code: "1"
+          ignore-unfixed: true
+          format: "table"
+
+  secret-detection:
+    name: "🔑 Secret Detection"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        with:
+          config-path: security/.gitleaks.toml
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  iac-scan:
+    name: "🏗️ IaC — Terraform Scan"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Checkov
+        uses: bridgecrewio/checkov-action@master
+        with:
+          directory: infra/terraform/
+          framework: terraform
+          quiet: true
+          soft_fail: false
+      - name: Run tfsec
+        uses: aquasecurity/tfsec-action@v1.0.0
+        with:
+          working_directory: infra/terraform/
+          soft_fail: false
+

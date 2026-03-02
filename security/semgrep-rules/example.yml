@@ -1,0 +1,7 @@
+rules:
+  - id: no-hardcoded-aws-region
+    pattern: region = "us-east-1"
+    message: "Use a variable for AWS region, not a hardcoded value."
+    severity: WARNING
+    languages: [hcl]
+

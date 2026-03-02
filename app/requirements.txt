@@ -1,0 +1,7 @@
+fastapi==0.115.8
+uvicorn[standard]==0.34.0
+
+# Test dependencies (kept here so CI can run without extra setup)
+pytest==8.3.5
+httpx==0.28.1
+
